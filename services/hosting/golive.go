@@ -100,6 +100,7 @@ func deployToCluster(ctx context.Context, target *hosting_model.Target, deployme
 	if err != nil {
 		return err
 	}
+	ensureAwarenessToken(ctx, repo, target, env)
 	if err := deployment.SetEnvSnapshot(env); err != nil {
 		return err
 	}
@@ -163,9 +164,9 @@ func deployToCluster(ctx context.Context, target *hosting_model.Target, deployme
 }
 
 // withPlatformEnv adds the variables GitW3 provides to every app. User
-// variables win for PORT; GITW3_* names are reserved.
+// variables win for PORT and AAAS_URL; GITW3_* names are reserved.
 func withPlatformEnv(ctx context.Context, target *hosting_model.Target, spec *hosting_module.Target, deployment *hosting_model.Deployment, env map[string]string) map[string]string {
-	runtime := make(map[string]string, len(env)+6)
+	runtime := make(map[string]string, len(env)+7)
 	maps.Copy(runtime, env)
 	if _, ok := runtime["PORT"]; !ok && spec.Port > 0 {
 		runtime["PORT"] = strconv.Itoa(spec.Port)
@@ -178,6 +179,9 @@ func withPlatformEnv(ctx context.Context, target *hosting_model.Target, spec *ho
 	}
 	if target.DeploymentEName != "" {
 		runtime["W3DS_DEPLOYMENT_ENAME"] = target.DeploymentEName
+	}
+	if _, ok := runtime[awarenessURLEnvVar]; !ok && current().Awareness != nil {
+		runtime[awarenessURLEnvVar] = awarenessURL()
 	}
 	return runtime
 }

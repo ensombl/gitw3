@@ -26,6 +26,7 @@ import (
 	"forgejo.org/modules/json"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/test"
+	"forgejo.org/modules/w3ds"
 	hosting_service "forgejo.org/services/hosting"
 	files_service "forgejo.org/services/repository/files"
 	"forgejo.org/tests"
@@ -120,6 +121,11 @@ func (f *hostingFakes) Logs(context.Context, string, string, int) (string, error
 }
 
 func (f *hostingFakes) Call(context.Context, string, string, any, any) error { return nil }
+
+func (f *hostingFakes) Provision(context.Context, w3ds.AwarenessKeyRequest) (string, error) {
+	return "aaas_integration", nil
+}
+func (f *hostingFakes) Revoke(context.Context, string, string) error { return nil }
 
 func setupHosting(t *testing.T) *hostingFakes {
 	t.Helper()
@@ -399,7 +405,7 @@ func TestHostingDeployOnPush(t *testing.T) {
 
 func TestHostingSimpleDeployPage(t *testing.T) {
 	onApplicationRun(t, func(t *testing.T, _ *url.URL) {
-		setupHosting(t)
+		fakes := setupHosting(t)
 		defer test.MockVariableValue(&setting.UI.DefaultSimpleMode, true)()
 		owner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
 		session := loginUser(t, owner.Name)
@@ -414,6 +420,16 @@ func TestHostingSimpleDeployPage(t *testing.T) {
 		assert.Equal(t, 1, page.Find(".managed-simple").Length())
 		assert.Zero(t, page.Find(".deploy-mode-tabs").Length(), "simple mode has no managed/self-hosted switch")
 		assert.Contains(t, page.Find("#managed-ai-prompt").Text(), "Dockerfile")
+		assert.NotContains(t, page.Find("#managed-ai-prompt").Text(), "AAAS_TOKEN", "no AaaS keys unless provisioning is on")
+
+		// With AaaS provisioning on, the prompt tells the assistant to use the injected key.
+		hosting_service.SetClients(hosting_service.Clients{
+			Dokploy: fakes, Builder: fakes, Registry: fakes, DNS: fakes, Swarm: fakes, Publisher: fakes, Awareness: fakes,
+		})
+		page = NewHTMLParser(t, session.MakeRequest(t, NewRequest(t, "GET", empty.Link()+"/deploy"), http.StatusOK).Body)
+		prompt := page.Find("#managed-ai-prompt").Text()
+		assert.Contains(t, prompt, "Authorization: Bearer ${AAAS_TOKEN}")
+		assert.Contains(t, prompt, "never ask me for an AaaS key")
 		assert.Equal(t, "vibe-app", page.Find("[data-managed-subdomain] input").AttrOr("value", ""))
 
 		check := session.MakeRequest(t, NewRequest(t, "GET", empty.Link()+"/deploy/managed/subdomain?name=infra"), http.StatusOK)

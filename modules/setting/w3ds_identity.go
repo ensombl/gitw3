@@ -9,10 +9,13 @@ const productionAwarenessURL = "https://aaas.w3ds.metastate.foundation"
 
 // W3DSIdentity controls profile enrichment from Awareness-as-a-Service.
 var W3DSIdentity = struct {
-	AwarenessURL          string
-	AwarenessAPIKey       string
-	AvatarAllowedHostList string
-	Timeout               time.Duration
+	AwarenessURL    string
+	AwarenessAPIKey string
+	// AwarenessProvisionSecret lets GitW3 issue AaaS keys for the apps it
+	// hosts. Empty disables provisioning.
+	AwarenessProvisionSecret string
+	AvatarAllowedHostList    string
+	Timeout                  time.Duration
 }{
 	AwarenessURL:          productionAwarenessURL,
 	AvatarAllowedHostList: "external",
@@ -32,6 +35,7 @@ func loadW3DSIdentityFrom(rootCfg ConfigProvider) {
 	section := rootCfg.Section("w3ds_identity")
 	W3DSIdentity.AwarenessURL = section.Key("AWARENESS_URL").MustString(productionAwarenessURL)
 	W3DSIdentity.AwarenessAPIKey = section.Key("AWARENESS_API_KEY").MustString("")
+	W3DSIdentity.AwarenessProvisionSecret = section.Key("AWARENESS_PROVISION_SECRET").MustString("")
 	W3DSIdentity.AvatarAllowedHostList = section.Key("AVATAR_ALLOWED_HOST_LIST").MustString("external")
 	W3DSIdentity.Timeout = section.Key("TIMEOUT").MustDuration(5 * time.Second)
 }
