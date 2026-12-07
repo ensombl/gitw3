@@ -10,7 +10,7 @@
 		</div>
 		<pre id="managed-fix-prompt-{{.Deployment.ID}}" tabindex="0"><code>My app in {{.ctxData.Repository.FullName}} failed to deploy on GitW3 managed hosting ({{.Deployment.TagName}}, stage: {{.Deployment.Status}}).
 
-GitW3 builds the Dockerfile at the repository root and runs the container with the PORT environment variable set (the app must listen on 0.0.0.0:$PORT). This is the error GitW3 reported:
+GitW3 builds the Dockerfile at the repository root and runs the container with the PORT environment variable set (the app must listen on 0.0.0.0:$PORT).{{if .ctxData.HostingAwareness}} It also sets AAAS_URL and AAAS_TOKEN, the app's Awareness-as-a-Service URL and API key: read them from the environment and never ask me for an AaaS key.{{end}} This is the error GitW3 reported:
 
 {{.Deployment.Error}}
 

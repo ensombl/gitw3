@@ -99,6 +99,8 @@ func renderManagedDeploy(ctx *context.Context, manifest *w3ds.PlatformManifest) 
 	ctx.Data["PlatformEName"] = platformEName
 	ctx.Data["ManagedBaseDomain"] = setting.Hosting.Domains.BaseDomain
 	ctx.Data["ManagedAppReady"] = repoHasDeployConfig(ctx)
+	// Hosted apps get AAAS_URL and AAAS_TOKEN; the AI prompts say so.
+	ctx.Data["HostingAwareness"] = hosting_service.AwarenessEnabled()
 	manifestURL := ""
 	if manifest != nil {
 		manifestURL = manifest.URL

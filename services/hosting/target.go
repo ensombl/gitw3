@@ -302,6 +302,7 @@ func removeTarget(ctx context.Context, target *hosting_model.Target) error {
 	for _, deployment := range pending {
 		cancelDeployment(ctx, deployment, "target deleted")
 	}
+	revokeAwarenessToken(ctx, target)
 	domains, err := hosting_model.ListTargetDomains(ctx, target.ID)
 	if err != nil {
 		return err

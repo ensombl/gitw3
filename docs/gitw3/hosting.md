@@ -108,10 +108,33 @@ GitW3 injects these environment variables:
 - `GITW3_URL`, `GITW3_RELEASE`, `GITW3_COMMIT`, `GITW3_TARGET`
 - `W3DS_DEPLOYMENT_ENAME`
 - `W3DS_DEPLOYMENT_KEY_JSON`, the app's `w3ds-deployment-key.json` content (set on every service; file mounts cannot reach worker nodes)
+- `AAAS_URL` and `AAAS_TOKEN`, when `[w3ds_identity] AWARENESS_PROVISION_SECRET` is set (see below)
 
 The deployment key is fully managed: GitW3 generates it on the first deploy, stores it encrypted, has
 the deployer's wallet authorise it once, and signs every later version with it. For compose apps, GitW3
 writes the environment into every service, since Swarm stacks do not otherwise receive it.
+
+### AaaS keys
+
+Hosted apps get Awareness-as-a-Service access without applying in the AaaS portal. On a target's first
+deploy, GitW3 asks AaaS (`POST /api/provision/keys`, authenticated by the shared
+`AWARENESS_PROVISION_SECRET`) for a key for the platform eName of the target's W3DS deployment, labelled
+`gitw3:target:<id>`. AaaS approves the platform and returns the key, which GitW3 stores as the target's
+secret variable `AAAS_TOKEN`; `AAAS_URL` is set from `[w3ds_identity] AWARENESS_URL`. Later deploys reuse
+the stored key. Removing the target revokes it.
+
+- A variable named `AAAS_TOKEN` or `AAAS_URL` that the user set wins.
+- Deleting `AAAS_TOKEN` on the Deploy tab makes the next deploy issue a new key, which revokes the old one.
+- Awareness is optional: if AaaS is unreachable, or an AaaS admin rejected the platform, the deploy goes
+  ahead without a key, and the next deploy tries again.
+- The AI prompts on the Deploy page tell the user's assistant to read `AAAS_URL` and `AAAS_TOKEN` from the
+  environment rather than ask for a key.
+
+```ini
+[w3ds_identity]
+AWARENESS_URL = https://aaas.w3ds.metastate.foundation
+AWARENESS_PROVISION_SECRET = …       ; same value as AaaS's AAAS_PROVISION_SECRET
+```
 
 ## Domains
 
@@ -296,6 +319,8 @@ Until the scaler runs, add workers by hand with `infra/cloud-init/worker.yaml.tf
 | Dokploy API key | `app.ini` `DOKPLOY_API_KEY` | Dokploy API |
 | Callback HMAC key | `app.ini` `CALLBACK_SECRET` + builder secret `CALLBACK_HMAC_KEY` | signs build callbacks |
 | Deployment keys | `hosting_target.private_key_enc` (encrypted) + mounted into the app | the app's W3DS deployment |
+| AaaS provisioning secret | `app.ini` `[w3ds_identity] AWARENESS_PROVISION_SECRET` + AaaS `AAAS_PROVISION_SECRET` | issues and revokes hosted apps' AaaS keys |
+| AaaS app keys | `hosting_env_var` `AAAS_TOKEN` (encrypted secret) + the app's environment | the platform's AaaS consumer |
 | DO token (scaler) | swarm secret `gitw3_scaler_do_token` | droplet create/delete, read tags/VPC |
 | Swarm join token | fetched per provision | worker join, rotated weekly |
 

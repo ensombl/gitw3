@@ -26,6 +26,9 @@ type Clients struct {
 	Registry  RegistryClient
 	DNS       DNSProvider
 	Publisher Publisher
+	// Awareness issues hosted apps their AaaS keys; nil when AaaS
+	// provisioning is not configured.
+	Awareness AwarenessProvisioner
 }
 
 var (
@@ -44,14 +47,18 @@ func Init(ctx context.Context) error {
 	if !setting.Hosting.Enabled {
 		return nil
 	}
-	SetClients(Clients{
+	c := Clients{
 		Dokploy:   NewDokployClient(),
 		Swarm:     NewSwarmClient(),
 		Builder:   NewBuilderClient(),
 		Registry:  NewRegistryClient(),
 		DNS:       NewDNSProvider(),
 		Publisher: NewPublisher(),
-	})
+	}
+	if setting.W3DSIdentity.AwarenessProvisionSecret != "" && setting.W3DSIdentity.AwarenessURL != "" {
+		c.Awareness = NewAwarenessProvisioner()
+	}
+	SetClients(c)
 	log.Info("Managed hosting enabled: Dokploy %s, builder %s", setting.Hosting.DokployURL, setting.Hosting.BuilderRepo)
 	return nil
 }

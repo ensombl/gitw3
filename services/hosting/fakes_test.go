@@ -15,6 +15,7 @@ import (
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/test"
+	"forgejo.org/modules/w3ds"
 
 	_ "forgejo.org/models/actions"
 )
@@ -289,4 +290,30 @@ func setupFakes(t *testing.T) *fakes {
 	SetClients(Clients{Dokploy: f.dokploy, Builder: f.builder, Registry: f.registry, DNS: f.dns, Swarm: f.swarm, Publisher: f.publisher})
 	t.Cleanup(func() { SetClients(Clients{}) })
 	return f
+}
+
+type fakeAwareness struct {
+	mu       sync.Mutex
+	issued   int
+	requests []w3ds.AwarenessKeyRequest
+	revoked  []string
+	err      error
+}
+
+func (f *fakeAwareness) Provision(_ context.Context, request w3ds.AwarenessKeyRequest) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return "", f.err
+	}
+	f.issued++
+	f.requests = append(f.requests, request)
+	return fmt.Sprintf("aaas_key%d", f.issued), nil
+}
+
+func (f *fakeAwareness) Revoke(_ context.Context, ename, label string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.revoked = append(f.revoked, ename+" "+label)
+	return nil
 }
